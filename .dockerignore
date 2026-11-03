@@ -16,3 +16,5 @@ game-data
 backend/data/raw
 backend/data/intermediate
 backend/data/plans
+**/.env
+**/.env.*
