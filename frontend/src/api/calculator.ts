@@ -57,6 +57,15 @@ export function useDeletePlan() {
   })
 }
 
+// 플랜과 설정 전부 삭제. 단일 HTML 버전에만 있음 (standalone/localApi.ts)
+export function useResetAll() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch('/api/plans', { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['plans'] }),
+  })
+}
+
 export function useExtractors() {
   return useQuery({
     queryKey: ['extractors'],

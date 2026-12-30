@@ -5,7 +5,7 @@
 > **A personal project, not built to run as a public service.**
 > - Written against **Satisfactory 1.2** game data. Other game versions may change the data format, so parts of the data pipeline may not match.
 > - There are no accounts: anyone who can open the app can see and delete every saved plan.
-> - Icons are copied from the game as they are (256–512 px PNG, about 13 MB) without resizing or compression, so they are not optimized.
+> - In the web app, icons are copied from the game as they are (256–512 px PNG, about 13 MB) without resizing or compression, so they are not optimized.
 
 ---
 
@@ -60,6 +60,30 @@ docker compose -f docker-compose.prod.yml up -d --build
 - If you build without `backend/data/clean/`, the app redirects to setup, which fails because the original files are missing.
 - Saved plans are kept in the `plans` volume.
 
+### Single HTML file
+
+Builds one HTML file (about 2.3 MB) that opens with a double-click, without a server or internet. Only Docker is needed to build it.
+
+1. Put the game files in `game-data/` ([game-data/README.md](game-data/README.md)).
+2. Run `docker compose up -d --build`, open http://localhost:38173, and finish initial setup. Skip steps 1 and 2 if `backend/data/clean/` already exists.
+3. Build in the repository root:
+
+   ```powershell
+   docker build -f Dockerfile.html -o output .
+   ```
+
+4. Move `output/satisfactory-calculator.html` to another folder and open it. Building again overwrites the file in `output/`, including plans saved in it.
+
+To change languages or update the game data, run setup again and repeat from step 3.
+
+- The file uses the recipes, languages, and icons in `backend/data/clean/`, with icons resized to 64 px.
+- `output/` is excluded from git.
+- Chrome and Edge save plans inside the HTML file itself. The first save asks you to choose the open file and allow editing; after reopening the file, only the permission is asked again.
+- Firefox and Safari cannot write to the open file, so each save downloads a new HTML file with your plans.
+- **Load → Reset** deletes all saved plans and settings.
+- The calculation is ported to TypeScript (`frontend/src/standalone/calculate.ts`). The build compares it with `backend/calculator.py` and fails if results differ.
+- The file contains game data and icons owned by Coffee Stain Studios. Keep that in mind before sharing it.
+
 ### Dev vs prod
 
 | | dev | prod |
@@ -96,7 +120,7 @@ Satisfactory 아이템과 분당 생산량을 고르면, 원자재까지의 재�
 > **개인용으로 개발한 프로젝트이며, 서비스용으로 만들어지지 않았습니다.**
 > - **새티스팩토리 1.2** 게임 데이터를 기준으로 작성된 코드입니다. 다른 버전은 데이터 형식이 달라 파이프라인 일부가 맞지 않을 수 있습니다.
 > - 계정 기능이 없어서, 앱에 접속할 수 있는 사람은 누구나 저장된 플랜을 모두 보고 삭제할 수 있습니다.
-> - 아이콘은 게임 원본(256~512px PNG, 약 13MB)을 축소·압축 없이 그대로 복사해 쓰므로 최적화되어 있지 않습니다.
+> - 웹 버전의 아이콘은 게임 원본(256~512px PNG, 약 13MB)을 축소·압축 없이 그대로 복사해 쓰므로 최적화되어 있지 않습니다.
 
 ### 기능
 
@@ -144,6 +168,30 @@ docker compose -f docker-compose.prod.yml up -d --build
 - prod 컨테이너에는 `game-data/` 가 들어가지 않으므로 초기 설정을 할 수 없습니다. 대신 빌드할 때 dev에서 만든 `backend/data/clean/` 이 이미지에 그대로 복사되어, 바로 계산기로 열립니다.
 - `backend/data/clean/` 이 없는 상태로 빌드하면 초기 설정 화면으로 이동하지만, 원본 파일이 없어 실패합니다.
 - 저장한 플랜은 `plans` 볼륨에 보관됩니다.
+
+### 단일 HTML 파일
+
+서버와 인터넷 없이 더블클릭으로 여는 HTML 파일 하나(약 2.3MB)를 만듭니다. 빌드에는 Docker만 있으면 됩니다.
+
+1. `game-data/` 에 게임 파일을 넣습니다 ([game-data/README.md](game-data/README.md)).
+2. `docker compose up -d --build` 를 실행하고 http://localhost:38173 에서 초기 설정을 끝냅니다. `backend/data/clean/` 이 이미 있으면 1~2단계는 건너뜁니다.
+3. 저장소 최상위 폴더에서 빌드합니다.
+
+   ```powershell
+   docker build -f Dockerfile.html -o output .
+   ```
+
+4. `output/satisfactory-calculator.html` 을 다른 폴더로 옮겨서 엽니다. 다시 빌드하면 `output/` 의 파일을 안에 저장한 플랜까지 덮어씁니다.
+
+언어를 바꾸거나 게임 데이터를 갱신하려면 초기 설정을 다시 하고 3단계부터 반복합니다.
+
+- `backend/data/clean/` 의 레시피·언어·아이콘을 쓰고, 아이콘은 64px로 줄입니다.
+- `output/` 은 git 추적에서 제외되어 있습니다.
+- Chrome·Edge는 플랜을 HTML 파일 안에 바로 저장합니다. 처음 저장할 때 열려 있는 파일을 고르고 편집을 허용해야 하며, 파일을 다시 열었을 때는 허용만 다시 누르면 됩니다.
+- Firefox·Safari는 열린 파일에 쓸 수 없어, 저장할 때마다 플랜이 담긴 새 HTML 파일을 내려받습니다.
+- **불러오기 → 초기화** 로 저장된 플랜과 설정을 모두 지웁니다.
+- 계산 로직은 TypeScript로 옮긴 것(`frontend/src/standalone/calculate.ts`)을 씁니다. 빌드할 때 `backend/calculator.py` 와 결과를 비교해 다르면 실패합니다.
+- 파일 안에 Coffee Stain Studios 소유의 게임 데이터와 아이콘이 들어 있으니, 공유하기 전에 유의하세요.
 
 ### dev / prod 차이
 
