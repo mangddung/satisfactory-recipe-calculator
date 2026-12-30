@@ -5,6 +5,7 @@ import {
   Spin,
   Alert,
   Modal,
+  Popconfirm,
   Input,
   message,
   Empty,
@@ -28,6 +29,7 @@ import {
   usePlans,
   useSavePlan,
   useDeletePlan,
+  useResetAll,
   useConveyors,
   useExtractors,
   useGameConstants,
@@ -50,6 +52,7 @@ import ItemIcon from '../../components/ItemIcon'
 import LanguageSelect from '../../components/LanguageSelect'
 import { useLang } from '../../i18n'
 import { getCookie, setCookie } from '../../utils/cookie'
+import { CAN_SAVE_IN_PLACE, FILE_NAME, STANDALONE } from '../../utils/standalone'
 import styles from './CalculatorPage.module.css'
 
 function aggregateBuildings(node: ChainNode, acc: Record<string, number> = {}): Record<string, number> {
@@ -142,6 +145,7 @@ export default function CalculatorPage() {
   const calculateMutation = useCalculate()
   const savePlanMutation = useSavePlan()
   const deletePlanMutation = useDeletePlan()
+  const resetMutation = useResetAll()
 
   const itemMap = useMemo(
     () => Object.fromEntries(items.map((it) => [it.id, it])),
@@ -265,6 +269,26 @@ export default function CalculatorPage() {
     if (selectedItemId) runCalculate({ itemId: selectedItemId, targetRate, recipeSelections: next })
   }
 
+  // 단일 HTML 버전에서 파일에 바로 못 쓰는 브라우저는 새 파일을 내려받으므로 안내가 다름
+  function showPlansChanged(text: string) {
+    if (STANDALONE && !CAN_SAVE_IN_PLACE) message.info(t('calc.fileDownloaded'), 8)
+    else message.success(text)
+  }
+
+  function showPlansError(error: Error) {
+    message.error(error.message === 'WRONG_FILE' ? t('calc.wrongFile', { name: FILE_NAME }) : t('calc.saveFailed'))
+  }
+
+  function handleReset() {
+    resetMutation.mutate(undefined, {
+      onSuccess: () => {
+        if (CAN_SAVE_IN_PLACE) location.reload() // 초기화된 파일을 다시 읽음
+        else showPlansChanged('')
+      },
+      onError: showPlansError,
+    })
+  }
+
   function handleSavePlan() {
     if (!selectedItemId || !planName.trim()) return
     savePlanMutation.mutate(
@@ -278,11 +302,11 @@ export default function CalculatorPage() {
       },
       {
         onSuccess: () => {
-          message.success(t('calc.planSaved'))
+          showPlansChanged(t('calc.planSaved'))
           setSaveModalOpen(false)
           setPlanName('')
         },
-        onError: () => message.error(t('calc.saveFailed')),
+        onError: showPlansError,
       },
     )
   }
@@ -659,6 +683,11 @@ export default function CalculatorPage() {
           onPressEnter={handleSavePlan}
           autoFocus
         />
+        {STANDALONE && (
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+            {t(CAN_SAVE_IN_PLACE ? 'calc.saveHint' : 'calc.saveHintDownload', { name: FILE_NAME })}
+          </div>
+        )}
       </Modal>
 
       {/* 플랜 불러오기 모달 */}
@@ -666,7 +695,17 @@ export default function CalculatorPage() {
         title={t('calc.savedPlans')}
         open={plansModalOpen}
         onCancel={() => setPlansModalOpen(false)}
-        footer={null}
+        footer={STANDALONE ? (
+          <Popconfirm
+            title={t('calc.resetConfirm')}
+            okText={t('calc.reset')}
+            cancelText={t('common.cancel')}
+            okButtonProps={{ danger: true }}
+            onConfirm={handleReset}
+          >
+            <Button danger loading={resetMutation.isPending}>{t('calc.reset')}</Button>
+          </Popconfirm>
+        ) : null}
         width={520}
       >
         {plans.length === 0 ? (
@@ -700,7 +739,10 @@ export default function CalculatorPage() {
                       size="small" type="link" danger
                       icon={<DeleteOutlined />}
                       loading={deletePlanMutation.isPending}
-                      onClick={() => deletePlanMutation.mutate(plan.id, { onSuccess: () => message.success(t('calc.deleted')) })}
+                      onClick={() => deletePlanMutation.mutate(plan.id, {
+                        onSuccess: () => showPlansChanged(t('calc.deleted')),
+                        onError: showPlansError,
+                      })}
                     />
                   </div>
                 ),
